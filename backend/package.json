@@ -1,0 +1,24 @@
+{
+  "name": "devs-and-bugs-backend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js",
+    "lint": "node --check server.js && node --check server/app.js && node --check server/domain/types.js && node --check server/domain/errors.js && node --check server/domain/workflowState.js && node --check server/domain/priorityStrategy.js && node --check server/domain/historyObserver.js && node --check server/domain/store.js && node --check server/services/authService.js && node --check server/services/userService.js && node --check server/services/projectService.js && node --check server/services/bugService.js && node --check server/services/commentService.js && node --check server/services/dashboardService.js"
+  },
+  "dependencies": {
+    "@google/genai": "^2.4.0",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.3"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^22.14.0"
+  }
+}
