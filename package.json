@@ -1,0 +1,10 @@
+{
+  "name": "devs-and-bugs-workspace",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "lint": "node --check tests/whitebox-workflow-strategy.test.js && node --check tests/blackbox-api-integration.test.js"
+  }
+}
