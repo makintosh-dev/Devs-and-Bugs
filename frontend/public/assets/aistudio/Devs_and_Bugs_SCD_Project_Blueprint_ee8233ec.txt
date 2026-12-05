@@ -1,0 +1,472 @@
+DEVS & BUGS Software Construction & Design (SCD) Project Blueprint
+
+Project overview
+
+Devs & Bugs is a web-based bug tracking and project management platform
+for software development teams. Team members report defects, managers
+assign them, and developers track work through resolution.
+
+Purpose
+
+This project demonstrates object-oriented programming, SOLID principles,
+layered architecture, design patterns, relational database design, REST
+API development, security, and automated testing.
+
+Suggested scope: 2–3 team members, approximately 2–3 weeks.
+
+1. USER ROLES
+
+ADMIN - Create, update, and deactivate projects. - Create and manage
+user accounts. - Manage project membership. - View all bugs and
+system-wide statistics.
+
+MANAGER - Manage bugs within assigned projects. - Assign and reassign
+bugs to developers. - Manage project members. - Monitor project progress
+and statistics.
+
+MEMBER - Report bugs in accessible projects. - View accessible project
+bugs and assigned work. - Update permitted statuses on assigned bugs. -
+Add comments and view bug history.
+
+For the MVP, Developer and Tester can share the MEMBER role.
+
+2. FUNCTIONAL REQUIREMENTS
+
+Authentication and users - Users can log in using email and password. -
+Passwords must be stored as secure BCrypt hashes. - The system must use
+JWT-based authentication. - Admin can create, update, and deactivate
+user accounts. - Role-based authorization must be enforced by the
+backend. - Users can view and update their profiles. - Deactivated users
+cannot log in.
+
+Project management - Admin can create, update, and deactivate
+projects. - Authorized users can add or remove project members. -
+Members can view projects they are allowed to access. - Project fields:
+ID, name, description, creator, active status, creation date. - Users
+and Projects have a many-to-many relationship through ProjectMember.
+
+Bug reporting - Members can report bugs in accessible projects. - Each
+bug has a generated ID, title, description, project, reporter, optional
+assignee, severity, priority, status, created date, and updated date. -
+Users can view bug details. - Users can search bugs by ID or title. -
+Users can filter by project, status, severity, priority, and assignee. -
+Bug lists should support sorting and pagination. - All request data must
+be validated on the backend.
+
+Severity values: - CRITICAL - HIGH - MEDIUM - LOW
+
+Priority values: - URGENT - HIGH - MEDIUM - LOW
+
+Status values: - OPEN - ASSIGNED - IN_PROGRESS - FIXED - CLOSED -
+REOPENED
+
+Bug assignment - Managers/admins can assign and reassign bugs in
+projects they manage. - The assignee must be an active member of the
+relevant project. - The system records who assigned the bug and when. -
+Developers can view bugs assigned to them.
+
+Bug workflow Allowed transitions: - OPEN -> ASSIGNED - ASSIGNED ->
+IN_PROGRESS - IN_PROGRESS -> FIXED - FIXED -> CLOSED - FIXED ->
+REOPENED - REOPENED -> IN_PROGRESS
+
+Invalid transitions must be rejected by the backend. Developers may move
+bugs assigned to them to IN_PROGRESS or FIXED. Authorized managers may
+close fixed bugs or reopen them. Every status change must be recorded.
+
+Comments - Authorized users can add and view comments on accessible
+bugs. - Comments record author and timestamp. - Users may delete their
+own comments where permitted.
+
+Bug history Record: - Status changes. - Assignment changes. - Priority
+changes. - Severity changes.
+
+Each history record contains an ID, bug ID, changed-by user, field name,
+old value, new value, and timestamp.
+
+Dashboard - Admin sees system-wide statistics. - Managers see statistics
+for their projects. - Members see relevant project and assignment
+statistics. - Display total projects, total bugs, status counts,
+critical/high-priority bugs, assigned bugs, status distribution, and
+recent activity. - Statistics must be calculated from database records,
+not hardcoded.
+
+3. NON-FUNCTIONAL REQUIREMENTS
+
+-   Maintainable layered architecture.
+-   Secure password storage.
+-   Server-side input validation.
+-   Role and project-membership authorization.
+-   Database referential integrity.
+-   Consistent error handling.
+-   Responsive frontend.
+-   Reasonable performance under normal course-project usage.
+-   Automated tests for core business logic.
+-   Swagger/OpenAPI documentation.
+-   Secrets and database credentials stored in environment variables.
+
+4. TECHNOLOGY STACK
+
+Backend: - Java 21 - Spring Boot 3.x - Spring Web - Spring Security -
+JWT - Spring Data JPA - Hibernate - Maven - Jakarta Bean Validation
+
+Database: - MySQL 8
+
+Frontend: - React - Vite - JavaScript - Tailwind CSS - React Router -
+Axios
+
+Testing and tools: - JUnit 5 - Mockito - Spring Boot Test - MockMvc -
+Postman - Swagger/OpenAPI - Git and GitHub
+
+The backend must be Java Spring Boot. Do not replace it with Node.js,
+Express, Firebase, Python, or another backend.
+
+5. DATABASE DESIGN
+
+Core entities/tables:
+
+User - id (PK) - name - email (unique) - password_hash - role - active -
+created_at
+
+Project - id (PK) - name - description - created_by (FK) - active -
+created_at
+
+ProjectMember - id (PK) - project_id (FK) - user_id (FK) - joined_at
+
+Bug - id (PK) - title - description - project_id (FK) - reported_by
+(FK) - assigned_to (FK, nullable) - severity - priority - status -
+created_at - updated_at
+
+Comment - id (PK) - bug_id (FK) - user_id (FK) - content - created_at
+
+BugHistory - id (PK) - bug_id (FK) - changed_by (FK) - field_name -
+old_value - new_value - changed_at
+
+Relationships: - Users and Projects: many-to-many through
+ProjectMember. - Project to Bugs: one-to-many. - User to reported Bugs:
+one-to-many. - User to assigned Bugs: one-to-many. - Bug to Comments:
+one-to-many. - Bug to BugHistory: one-to-many.
+
+Use primary keys, foreign keys, unique constraints, indexes, and
+appropriate deletion rules. Prefer deactivation/archival when audit
+history must be retained.
+
+6. BACKEND ARCHITECTURE
+
+Use the layered architecture:
+
+React frontend | REST Controller | Service layer | Repository layer |
+MySQL database
+
+Suggested Java package structure:
+
+com.devsandbugs/ config/ controller/ service/ repository/ entity/ dto/
+security/ enums/ exception/ mapper/ event/
+
+Responsibilities: - Controllers handle HTTP requests and responses. -
+Services implement business rules and transactions. - Repositories
+handle persistence. - Entities represent persisted domain objects. -
+DTOs define API request/response contracts. - Enums represent roles,
+statuses, priorities, and severity. - Global exception handling returns
+consistent errors.
+
+Use dependency injection. Keep business logic out of controllers. Use
+DTOs instead of exposing JPA entities directly. Avoid circular JSON
+serialization and unnecessary eager loading.
+
+7. REST API REQUIREMENTS
+
+Authentication: - POST /api/auth/login - GET /api/auth/me
+
+Users: - GET /api/users - GET /api/users/{id} - POST /api/users - PUT
+/api/users/{id} - PATCH /api/users/{id}/status
+
+Projects: - GET /api/projects - GET /api/projects/{id} - POST
+/api/projects - PUT /api/projects/{id} - POST
+/api/projects/{id}/members - DELETE /api/projects/{id}/members/{userId}
+
+Bugs: - GET /api/bugs - GET /api/bugs/{id} - POST /api/bugs - PUT
+/api/bugs/{id} - PATCH /api/bugs/{id}/assign - PATCH
+/api/bugs/{id}/status - GET /api/bugs/my-assigned - GET
+/api/projects/{id}/bugs
+
+Comments and history: - GET /api/bugs/{id}/comments - POST
+/api/bugs/{id}/comments - DELETE /api/comments/{id} - GET
+/api/bugs/{id}/history
+
+Dashboard: - GET /api/dashboard/summary - GET
+/api/dashboard/bug-status - GET /api/dashboard/project-stats
+
+Support filtering, sorting, and pagination where appropriate.
+
+Suggested HTTP codes: - 200 OK - 201 Created - 204 No Content - 400 Bad
+Request - 401 Unauthorized - 403 Forbidden - 404 Not Found - 409
+Conflict - 500 Internal Server Error
+
+8. SECURITY
+
+-   Hash passwords with BCrypt.
+-   Issue and validate JWT access tokens.
+-   Protect private endpoints.
+-   Enforce roles, project membership, and ownership on the server.
+-   Do not rely on hiding frontend buttons for security.
+-   Return 401 for unauthenticated requests and 403 for authenticated
+    users without permission.
+-   Keep database credentials and JWT signing secrets out of source
+    control.
+
+9. FRONTEND REQUIREMENTS
+
+Design: professional SaaS dashboard, dark navy/charcoal sidebar, light
+content area, consistent spacing, clear typography, status badges,
+responsive layout.
+
+Pages: 1. Login: email, password, validation, errors. 2. Dashboard:
+statistics, charts, recent activity, assigned bugs. 3. Projects: project
+list, create/edit, details, member management. 4. Bug Reports: table,
+search, filters, sorting, pagination, create form. 5. Bug Details:
+description, reporter, assignee, status controls, comments, history. 6.
+My Assigned Bugs: assigned work and status filters. 7. User Management:
+admin-only user list, create/edit, roles and active status. 8. Profile:
+user information and profile update.
+
+Navigation: - Dashboard - Projects - Bug Reports - My Assigned Bugs -
+User Management (Admin only) - Profile/Settings
+
+Every control must work and connect to the backend. Implement loading,
+empty, success, and error states.
+
+10. SCD CONCEPTS AND DESIGN PATTERNS
+
+Demonstrate: - Encapsulation: private fields and controlled access. -
+Abstraction: service contracts and interfaces. - Inheritance: only where
+a shared base entity is useful. - Polymorphism: interchangeable strategy
+implementations. - Composition: domain objects composed through
+relationships. - SOLID principles: SRP, OCP, LSP, ISP, DIP.
+
+Recommended patterns: - Repository Pattern: database access
+abstraction. - DTO Pattern: separate API models from persistence
+entities. - State Pattern: bug lifecycle and permitted transitions. -
+Strategy Pattern: alternative bug-priority recommendation strategies. -
+Observer Pattern: Spring application events/listeners for bug history.
+
+Implement patterns where they solve a real design problem; avoid
+artificial use.
+
+11. TESTING REQUIREMENTS
+
+Unit tests with JUnit 5 and Mockito: - Authentication and invalid
+credentials. - Bug creation and validation. - Bug assignment and project
+membership. - Valid and invalid status transitions. - Comment creation
+and authorization. - Dashboard calculations.
+
+Integration tests with Spring Boot Test and MockMvc: - Successful and
+unsuccessful login. - Unauthenticated access to protected endpoints. -
+Valid and invalid bug creation. - Assignment to project member and
+rejection of non-member. - Unauthorized bug closure. - Invalid workflow
+transition. - Comment creation and access control. - Filtering and
+pagination.
+
+Example test cases: TC-01: Valid login -> 200 OK. TC-02: Invalid
+password -> 401 Unauthorized. TC-03: Create valid bug -> 201 Created.
+TC-04: Empty bug title -> 400 Bad Request. TC-05: Assign to project
+member -> assignment succeeds. TC-06: Assign to non-member -> forbidden
+or validation error. TC-07: Developer attempts to close bug -> 403
+Forbidden. TC-08: Invalid status transition -> 400 Bad Request. TC-09:
+Add comment to accessible bug -> 201 Created. TC-10: Access restricted
+project bug -> forbidden or consistent 404 policy.
+
+Only report tests as passed after they have actually been executed.
+
+12. PROJECT SCOPE
+
+Keep the MVP achievable. Exclude initially: - AI bug detection. - GitHub
+integration. - Automatic code analysis. - Real-time chat. - Email
+notifications. - Mobile applications. - Payments. - File/video
+attachments. - Complex analytics. - Microservices and Kubernetes. -
+Enterprise multi-tenancy.
+
+These can be future enhancements.
+
+13. THREE-WEEK ROADMAP
+
+Week 1 – Foundation: - Set up Spring Boot and React. - Configure
+MySQL. - Create entities and relationships. - Implement authentication,
+roles, and project APIs. - Start login and dashboard UI.
+
+Week 2 – Core functionality: - Implement bug reporting and assignment. -
+Implement workflow, comments, and history. - Build bug management UI. -
+Integrate frontend and backend.
+
+Week 3 – Completion: - Implement dashboard statistics. - Complete
+permissions. - Write unit and integration tests. - Test APIs with
+Postman. - Document APIs with Swagger. - Fix defects and prepare
+report/demo.
+
+Suggested team split: - Member 1: authentication, users, Spring
+Security, backend configuration. - Member 2: projects, bug management,
+workflow, database. - Member 3: React frontend, API integration,
+testing.
+
+For two members, combine responsibilities and share integration/testing.
+
+14. SCD SUBMISSION DELIVERABLES
+
+-   Software Requirements Specification (SRS).
+-   Use Case Diagram.
+-   Activity Diagram for bug lifecycle.
+-   Class Diagram.
+-   Entity Relationship Diagram.
+-   Sequence Diagram for bug reporting.
+-   Sequence Diagram for assignment.
+-   Component/Architecture Diagram.
+-   Source code and GitHub repository.
+-   Unit and integration test report.
+-   Postman collection.
+-   Swagger/OpenAPI documentation.
+-   Final project report and demonstration.
+
+15. GOOGLE AI STUDIO MASTER BUILD PROMPT
+
+Copy the prompt below into Google AI Studio. Generate the backend and
+frontend as separate projects. Review, run, integrate, and test the
+generated code locally.
+
+MASTER PROMPT:
+
+Act as a senior full-stack software architect, Java Spring Boot
+developer, database architect, UI/UX designer, and test engineer.
+
+Build a complete application called Devs & Bugs: a software bug tracking
+and project management platform for a university Software Construction
+and Design course.
+
+STRICT TECHNOLOGY: Backend: Java 21, Spring Boot 3.x, Maven, Spring Web,
+Spring Security, JWT, Spring Data JPA, Hibernate, MySQL 8, Jakarta
+Validation, Springdoc OpenAPI. Frontend: React, Vite, JavaScript,
+Tailwind CSS, React Router, Axios. Testing: JUnit 5, Mockito, Spring
+Boot Test, MockMvc.
+
+Do not replace Java/Spring Boot with Node.js, Express, Firebase,
+Supabase, Python, or another backend. Do not use localStorage as the
+database. If the environment cannot execute Spring Boot, generate the
+complete backend source as a separate project and explain how to run it
+independently.
+
+APPLICATION ROLES: ADMIN: manage users, projects, and system-wide data.
+MANAGER: manage assigned projects, members, bugs, and assignments.
+MEMBER: report bugs, view accessible projects, work on assigned bugs,
+update permitted statuses, and comment.
+
+CORE MODULES: 1. JWT login, BCrypt password hashing, role-based
+authorization, and current-user profile. 2. User management with unique
+email, roles, and active status. 3. Project management with
+ProjectMember many-to-many relationship. 4. Bug reporting with ID,
+title, description, project, reporter, assignee, severity, priority,
+status, and timestamps. 5. Bug assignment and reassignment, requiring
+assignee project membership. 6. Controlled workflow: OPEN -> ASSIGNED ->
+IN_PROGRESS -> FIXED -> CLOSED; FIXED may also become REOPENED, and
+REOPENED -> IN_PROGRESS. Reject invalid transitions. 7. Comments with
+author and timestamps. 8. BugHistory audit trail for status, assignment,
+priority, and severity changes. 9. Role-appropriate dashboard statistics
+calculated from database records. 10. Search, filters, sorting, and
+pagination.
+
+DATABASE ENTITIES: User, Project, ProjectMember, Bug, Comment,
+BugHistory. Use appropriate primary/foreign keys, constraints, indexes,
+and JPA relationships. Use DTOs, avoid circular JSON serialization, and
+do not expose entities directly.
+
+ARCHITECTURE: Controller -> Service -> Repository -> MySQL. Packages:
+config, controller, service, repository, entity, dto, security, enums,
+exception, mapper, and event. Keep business logic out of controllers.
+Use dependency injection, transactions, validation, and centralized
+exception handling.
+
+SCD DESIGN: Demonstrate encapsulation, abstraction, inheritance where
+appropriate, polymorphism, composition, SOLID, Repository pattern, DTO
+pattern, State pattern for bug workflow, Strategy pattern for priority
+recommendations, and Observer-style event handling for history. Explain
+the actual implementation of each pattern; do not add artificial
+patterns.
+
+API ENDPOINTS: POST /api/auth/login GET /api/auth/me GET/POST /api/users
+GET/PUT /api/users/{id} PATCH /api/users/{id}/status GET/POST
+/api/projects GET/PUT /api/projects/{id} POST /api/projects/{id}/members
+DELETE /api/projects/{id}/members/{userId} GET/POST /api/bugs GET/PUT
+/api/bugs/{id} PATCH /api/bugs/{id}/assign PATCH /api/bugs/{id}/status
+GET /api/bugs/my-assigned GET /api/projects/{id}/bugs GET/POST
+/api/bugs/{id}/comments DELETE /api/comments/{id} GET
+/api/bugs/{id}/history GET /api/dashboard/summary GET
+/api/dashboard/bug-status GET /api/dashboard/project-stats
+
+FRONTEND PAGES: Login, Dashboard, Projects, Bug Reports, Bug Details, My
+Assigned Bugs, User Management (Admin only), Profile. Use a professional
+SaaS interface with a dark navy/charcoal sidebar, light content area,
+responsive layout, charts, clear status badges, search, filters, loading
+states, empty states, and error messages. Every control must work and
+connect to the backend.
+
+SECURITY: Enforce authorization on the server, including role, project
+membership, and ownership checks. Return correct HTTP status codes.
+Store secrets in environment variables. Deactivated users cannot log in.
+
+TESTING: Write real JUnit/Mockito unit tests and Spring Boot integration
+tests for authentication, bug creation, validation, assignment, project
+membership, workflow transitions, comments, permissions, and dashboard
+calculations. Do not claim tests passed unless executed.
+
+PROJECT STRUCTURE: devs-and-bugs/backend (pom.xml and Spring source)
+devs-and-bugs/frontend (package.json and React source)
+devs-and-bugs/database (schema.sql) devs-and-bugs/docs (ERD, API docs,
+setup) README.md
+
+SAMPLE DATA: Provide a development-only seed mechanism for one admin,
+two managers, three members, three projects, and at least twelve bugs
+with varied statuses and priorities. Clearly document development
+credentials; never use sample credentials in production.
+
+IMPLEMENT IN PHASES: 1. Architecture and file structure. 2. Database and
+backend foundation. 3. Authentication and user management. 4. Projects
+and membership. 5. Bugs, assignments, and workflow. 6. Comments,
+history, and dashboard. 7. React frontend and API integration. 8. Tests,
+Swagger, README, and verification.
+
+After each phase list files created, explain what works, identify what
+remains, and fix integration issues before proceeding. Generate actual
+source files, not only a plan or static UI. Do not use fake API data in
+the final integrated application. Start by showing the architecture and
+then implement the project phase by phase.
+
+16. SETUP AND RUN CHECKLIST
+
+-   Install Java 21 and verify: java -version
+-   Install Maven and verify: mvn -version
+-   Install MySQL 8 and create the application database.
+-   Configure database URL, username, password, and JWT secret using
+    environment variables.
+-   Run backend using Maven, for example: mvn spring-boot:run.
+-   Run backend tests: mvn test.
+-   Install Node.js LTS for frontend tooling.
+-   Run npm install in the frontend directory.
+-   Configure the frontend API base URL to point to Spring Boot.
+-   Run frontend: npm run dev.
+-   Open Swagger UI and test APIs.
+-   Use Postman to verify role restrictions and workflow.
+-   Commit changes to GitHub in meaningful increments.
+
+Follow the exact ports and commands in the generated project README.
+
+17. FINAL MVP RECOMMENDATION
+
+Prioritize: 1. Authentication and roles. 2. Projects. 3. Bug reporting.
+4. Assignment. 5. Status workflow. 6. Comments. 7. Dashboard.
+
+Also complete audit history, automated tests, Swagger documentation, and
+UML diagrams as quality/submission work.
+
+The strongest course demonstration points are: - State-pattern workflow
+with invalid transitions rejected. - SOLID layered architecture visible
+in the code. - Tests proving authentication, permissions, assignments,
+and workflow behavior.
+
+END OF PROJECT BLUEPRINT

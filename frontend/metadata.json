@@ -1,0 +1,6 @@
+{
+  "name": "Devs & Bugs",
+  "description": "Bug tracking and project management platform with role-based access control, state-pattern bug workflow, strategy-pattern priority recommendations, and audit history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
