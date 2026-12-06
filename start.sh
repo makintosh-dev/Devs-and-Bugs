@@ -24,26 +24,45 @@ cleanup() {
 
 trap cleanup EXIT INT TERM
 
-# Load nvm if installed so we use the updated Node.js version
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 if [[ -s "$NVM_DIR/nvm.sh" ]]; then
   # shellcheck disable=SC1091
   . "$NVM_DIR/nvm.sh"
 fi
 
-if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
-  echo "Error: Node.js and npm are required."
+if ! command -v java >/dev/null 2>&1; then
+  echo "Error: Java 21 is required to run the Spring Boot backend."
   exit 1
 fi
 
-# Warn if Node is older than 20.19 (required by Vite 8 in frontend/)
+if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+  echo "Error: Node.js and npm are required for the frontend."
+  exit 1
+fi
+
 NODE_MAJOR="$(node -p "process.versions.node.split('.')[0]")"
 NODE_MINOR="$(node -p "process.versions.node.split('.')[1]")"
 if (( NODE_MAJOR < 20 || (NODE_MAJOR == 20 && NODE_MINOR < 19) )); then
-  echo "Warning: Detected Node.js v$(node -v). Frontend (Vite 8) requires Node >=20.19.0 or >=22.12.0."
+  echo "Warning: Detected Node.js v$(node -v). Frontend (Vite) requires Node >=20.19.0 or >=22.12.0."
 fi
 
-# Ensure .env files exist from .env.example
+MVN_BIN=""
+if command -v mvn >/dev/null 2>&1; then
+  MVN_BIN="$(command -v mvn)"
+elif [[ -x "$BACKEND_DIR/mvnw" ]]; then
+  MVN_BIN="$BACKEND_DIR/mvnw"
+else
+  FOUND_MVN="$(find "$HOME/.m2/wrapper/dists" -maxdepth 4 -type f -name mvn 2>/dev/null | head -n 1 || true)"
+  if [[ -n "$FOUND_MVN" && -x "$FOUND_MVN" ]]; then
+    MVN_BIN="$FOUND_MVN"
+  fi
+fi
+
+if [[ -z "$MVN_BIN" ]]; then
+  echo "Error: Maven (mvn) is required to build and run the Spring Boot backend."
+  exit 1
+fi
+
 if [[ ! -f "$BACKEND_DIR/.env" && -f "$BACKEND_DIR/.env.example" ]]; then
   cp "$BACKEND_DIR/.env.example" "$BACKEND_DIR/.env"
   echo "Created backend/.env from backend/.env.example"
@@ -54,10 +73,19 @@ if [[ ! -f "$FRONTEND_DIR/.env" && -f "$FRONTEND_DIR/.env.example" ]]; then
   echo "Created frontend/.env from frontend/.env.example"
 fi
 
-# Install dependencies if missing
-if [[ ! -d "$BACKEND_DIR/node_modules" ]]; then
-  echo "Installing backend dependencies..."
-  npm --prefix "$BACKEND_DIR" install
+if [[ -f "$BACKEND_DIR/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$BACKEND_DIR/.env"
+  set +a
+fi
+
+SERVER_PORT="${SERVER_PORT:-8080}"
+
+SPRING_PROFILE_ARG=""
+if ! (echo > /dev/tcp/127.0.0.1/3306) >/dev/null 2>&1; then
+  echo "MySQL is not listening on localhost:3306; starting Spring Boot with local H2 MySQL-mode profile."
+  SPRING_PROFILE_ARG="-Dspring-boot.run.profiles=local"
 fi
 
 if [[ ! -d "$FRONTEND_DIR/node_modules" ]]; then
@@ -65,16 +93,52 @@ if [[ ! -d "$FRONTEND_DIR/node_modules" ]]; then
   npm --prefix "$FRONTEND_DIR" install
 fi
 
-echo "Starting backend API on http://localhost:3000 ..."
-npm --prefix "$BACKEND_DIR" start &
-BACKEND_PID=$!
+MVN_FLAGS="-Daether.syncContext.named.factory=noop"
+if [[ -d "$HOME/.m2/repository/org/springframework/boot/spring-boot-starter-parent/3.3.5" ]]; then
+  MVN_FLAGS="$MVN_FLAGS -o"
+fi
 
-# Give backend a moment to bind
-sleep 1
-if ! kill -0 "$BACKEND_PID" 2>/dev/null; then
-  echo "Error: Backend failed to start."
+if [[ "$MODE" == "--prod" ]]; then
+  echo "Building Spring Boot backend jar..."
+  (cd "$BACKEND_DIR" && "$MVN_BIN" $MVN_FLAGS package -DskipTests)
+  JAR_PATH="$(find "$BACKEND_DIR/target" -maxdepth 1 -type f -name "*.jar" ! -name "*.original" | head -n 1)"
+  if [[ -z "$JAR_PATH" ]]; then
+    echo "Error: Built jar not found in backend/target."
+    exit 1
+  fi
+  echo "Starting Spring Boot backend on http://localhost:$SERVER_PORT ..."
+  if [[ -n "$SPRING_PROFILE_ARG" ]]; then
+    (cd "$BACKEND_DIR" && java -jar "$JAR_PATH" --spring.profiles.active=local) &
+  else
+    (cd "$BACKEND_DIR" && java -jar "$JAR_PATH") &
+  fi
+  BACKEND_PID=$!
+else
+  echo "Starting Spring Boot backend on http://localhost:$SERVER_PORT ..."
+  (cd "$BACKEND_DIR" && "$MVN_BIN" $MVN_FLAGS spring-boot:run $SPRING_PROFILE_ARG) &
+  BACKEND_PID=$!
+fi
+
+echo "Waiting for backend health check..."
+READY=0
+for _ in $(seq 1 45); do
+  if ! kill -0 "$BACKEND_PID" 2>/dev/null; then
+    echo "Error: Spring Boot backend exited unexpectedly."
+    exit 1
+  fi
+  if curl -fsS "http://localhost:$SERVER_PORT/api/health" >/dev/null 2>&1; then
+    READY=1
+    break
+  fi
+  sleep 1
+done
+
+if [[ "$READY" -ne 1 ]]; then
+  echo "Error: Spring Boot backend did not become ready on port $SERVER_PORT."
   exit 1
 fi
+
+export VITE_PROXY_TARGET="http://localhost:$SERVER_PORT"
 
 if [[ "$MODE" == "--prod" ]]; then
   echo "Building frontend for production..."
@@ -91,7 +155,8 @@ fi
 echo ""
 echo "Devs & Bugs is running:"
 echo "  Frontend: http://localhost:5173"
-echo "  Backend:  http://localhost:3000/api/health"
+echo "  Backend:  http://localhost:$SERVER_PORT/api/health"
+echo "  Swagger:  http://localhost:$SERVER_PORT/swagger-ui.html"
 echo "Press Ctrl+C to stop both servers."
 
 wait "$BACKEND_PID" "$FRONTEND_PID"
