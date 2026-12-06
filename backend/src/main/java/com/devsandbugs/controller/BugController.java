@@ -1,14 +1,9 @@
 package com.devsandbugs.controller;
 
-import com.devsandbugs.dto.BugDtos.*;
-import com.devsandbugs.dto.PageResponse;
-import com.devsandbugs.entity.User;
-import com.devsandbugs.enums.BugPriority;
-import com.devsandbugs.enums.BugSeverity;
-import com.devsandbugs.enums.BugStatus;
+import com.devsandbugs.model.*;
 import com.devsandbugs.service.BugService;
-import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,7 +20,7 @@ public class BugController {
     }
 
     @GetMapping("/bugs")
-    public ResponseEntity<PageResponse<BugDto>> listBugs(
+    public ResponseEntity<Map<String, Object>> listBugs(
         @AuthenticationPrincipal User actor,
         @RequestParam(required = false) Long projectId,
         @RequestParam(required = false) BugStatus status,
@@ -44,7 +39,7 @@ public class BugController {
     }
 
     @GetMapping("/projects/{id}/bugs")
-    public ResponseEntity<PageResponse<BugDto>> listProjectBugs(
+    public ResponseEntity<Map<String, Object>> listProjectBugs(
         @AuthenticationPrincipal User actor,
         @PathVariable Long id,
         @RequestParam(required = false) BugStatus status,
@@ -63,7 +58,7 @@ public class BugController {
     }
 
     @GetMapping("/bugs/my-assigned")
-    public ResponseEntity<List<BugDto>> myAssigned(
+    public ResponseEntity<List<Map<String, Object>>> myAssigned(
         @AuthenticationPrincipal User actor,
         @RequestParam(required = false) BugStatus status
     ) {
@@ -71,54 +66,75 @@ public class BugController {
     }
 
     @GetMapping("/bugs/{id}")
-    public ResponseEntity<BugDto> getBug(@AuthenticationPrincipal User actor, @PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> getBug(@AuthenticationPrincipal User actor, @PathVariable Long id) {
         return ResponseEntity.ok(bugService.getBug(actor, id));
     }
 
     @PostMapping("/bugs")
-    public ResponseEntity<BugDto> createBug(
+    public ResponseEntity<Map<String, Object>> createBug(
         @AuthenticationPrincipal User actor,
-        @Valid @RequestBody CreateBugRequest request
+        @RequestBody Map<String, Object> body
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(bugService.createBug(actor, request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(bugService.createBug(actor, body));
     }
 
     @PutMapping("/bugs/{id}")
-    public ResponseEntity<BugDto> updateBug(
+    public ResponseEntity<Map<String, Object>> updateBug(
         @AuthenticationPrincipal User actor,
         @PathVariable Long id,
-        @Valid @RequestBody UpdateBugRequest request
+        @RequestBody Map<String, Object> body
     ) {
-        return ResponseEntity.ok(bugService.updateBug(actor, id, request));
+        return ResponseEntity.ok(bugService.updateBug(actor, id, body));
     }
 
     @PatchMapping("/bugs/{id}/assign")
-    public ResponseEntity<BugDto> assignBug(
+    public ResponseEntity<Map<String, Object>> assignBug(
         @AuthenticationPrincipal User actor,
         @PathVariable Long id,
-        @Valid @RequestBody AssignBugRequest request
+        @RequestBody Map<String, Object> body
     ) {
-        return ResponseEntity.ok(bugService.assignBug(actor, id, request.assigneeId()));
+        return ResponseEntity.ok(bugService.assignBug(actor, id, body));
     }
 
     @PatchMapping("/bugs/{id}/status")
-    public ResponseEntity<BugDto> changeStatus(
+    public ResponseEntity<Map<String, Object>> changeStatus(
         @AuthenticationPrincipal User actor,
         @PathVariable Long id,
-        @Valid @RequestBody ChangeStatusRequest request
+        @RequestBody Map<String, Object> body
     ) {
-        return ResponseEntity.ok(bugService.changeStatus(actor, id, request.status()));
+        return ResponseEntity.ok(bugService.changeStatus(actor, id, body));
     }
 
     @PostMapping("/bugs/recommend-priority")
-    public ResponseEntity<PriorityRecommendationDto> recommendPriority(
-        @Valid @RequestBody PriorityRecommendationRequest request
+    public ResponseEntity<Map<String, Object>> recommendPriority(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(bugService.recommendPriority(body));
+    }
+
+    @GetMapping("/bugs/{id}/comments")
+    public ResponseEntity<List<Map<String, Object>>> listComments(
+        @AuthenticationPrincipal User actor,
+        @PathVariable Long id
     ) {
-        return ResponseEntity.ok(bugService.recommendPriority(request));
+        return ResponseEntity.ok(bugService.listComments(actor, id));
+    }
+
+    @PostMapping("/bugs/{id}/comments")
+    public ResponseEntity<Map<String, Object>> addComment(
+        @AuthenticationPrincipal User actor,
+        @PathVariable Long id,
+        @RequestBody Map<String, Object> body
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(bugService.addComment(actor, id, body));
+    }
+
+    @DeleteMapping("/comments/{id}")
+    public ResponseEntity<Void> deleteComment(@AuthenticationPrincipal User actor, @PathVariable Long id) {
+        bugService.deleteComment(actor, id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/bugs/{id}/history")
-    public ResponseEntity<List<BugHistoryDto>> getHistory(
+    public ResponseEntity<List<Map<String, Object>>> getHistory(
         @AuthenticationPrincipal User actor,
         @PathVariable Long id
     ) {

@@ -1,44 +1,42 @@
 package com.devsandbugs.controller;
 
-import com.devsandbugs.dto.AuthDtos.LoginRequest;
-import com.devsandbugs.dto.AuthDtos.LoginResponse;
-import com.devsandbugs.dto.AuthDtos.ProfileUpdateRequest;
-import com.devsandbugs.dto.UserDtos.UserDto;
-import com.devsandbugs.entity.User;
-import com.devsandbugs.mapper.EntityMapper;
+import com.devsandbugs.model.User;
 import com.devsandbugs.service.AuthService;
-import jakarta.validation.Valid;
+import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api")
 public class AuthController {
 
     private final AuthService authService;
-    private final EntityMapper mapper;
 
-    public AuthController(AuthService authService, EntityMapper mapper) {
+    public AuthController(AuthService authService) {
         this.authService = authService;
-        this.mapper = mapper;
     }
 
-    @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    @GetMapping("/health")
+    public ResponseEntity<Map<String, String>> health() {
+        return ResponseEntity.ok(Map.of("status", "UP", "service", "devs-and-bugs"));
     }
 
-    @GetMapping("/me")
-    public ResponseEntity<UserDto> me(@AuthenticationPrincipal User actor) {
-        return ResponseEntity.ok(mapper.toUserDto(actor));
+    @PostMapping("/auth/login")
+    public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(authService.login(body));
     }
 
-    @PutMapping("/me")
-    public ResponseEntity<UserDto> updateProfile(
+    @GetMapping("/auth/me")
+    public ResponseEntity<Map<String, Object>> me(@AuthenticationPrincipal User actor) {
+        return ResponseEntity.ok(AuthService.userToMap(actor));
+    }
+
+    @PutMapping("/auth/me")
+    public ResponseEntity<Map<String, Object>> updateProfile(
         @AuthenticationPrincipal User actor,
-        @Valid @RequestBody ProfileUpdateRequest request
+        @RequestBody Map<String, Object> body
     ) {
-        return ResponseEntity.ok(authService.updateOwnProfile(actor, request));
+        return ResponseEntity.ok(authService.updateProfile(actor, body));
     }
 }

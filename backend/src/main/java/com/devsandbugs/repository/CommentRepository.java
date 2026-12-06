@@ -1,6 +1,6 @@
 package com.devsandbugs.repository;
 
-import com.devsandbugs.entity.Comment;
+import com.devsandbugs.model.Comment;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 

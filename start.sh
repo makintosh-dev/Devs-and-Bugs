@@ -156,7 +156,6 @@ echo ""
 echo "Devs & Bugs is running:"
 echo "  Frontend: http://localhost:5173"
 echo "  Backend:  http://localhost:$SERVER_PORT/api/health"
-echo "  Swagger:  http://localhost:$SERVER_PORT/swagger-ui.html"
 echo "Press Ctrl+C to stop both servers."
 
 wait "$BACKEND_PID" "$FRONTEND_PID"

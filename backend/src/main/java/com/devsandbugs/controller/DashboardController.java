@@ -1,11 +1,9 @@
 package com.devsandbugs.controller;
 
-import com.devsandbugs.dto.DashboardDtos.DashboardSummaryDto;
-import com.devsandbugs.dto.DashboardDtos.ProjectStatsDto;
-import com.devsandbugs.dto.DashboardDtos.StatusCountDto;
-import com.devsandbugs.entity.User;
+import com.devsandbugs.model.User;
 import com.devsandbugs.service.DashboardService;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,17 +21,18 @@ public class DashboardController {
     }
 
     @GetMapping("/summary")
-    public ResponseEntity<DashboardSummaryDto> summary(@AuthenticationPrincipal User actor) {
+    public ResponseEntity<Map<String, Object>> summary(@AuthenticationPrincipal User actor) {
         return ResponseEntity.ok(dashboardService.getSummary(actor));
     }
 
     @GetMapping("/bug-status")
-    public ResponseEntity<List<StatusCountDto>> bugStatus(@AuthenticationPrincipal User actor) {
-        return ResponseEntity.ok(dashboardService.getBugStatusBreakdown(actor));
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<List<Map<String, Object>>> bugStatus(@AuthenticationPrincipal User actor) {
+        return ResponseEntity.ok((List<Map<String, Object>>) dashboardService.getSummary(actor).get("statusBreakdown"));
     }
 
     @GetMapping("/project-stats")
-    public ResponseEntity<List<ProjectStatsDto>> projectStats(@AuthenticationPrincipal User actor) {
+    public ResponseEntity<List<Map<String, Object>>> projectStats(@AuthenticationPrincipal User actor) {
         return ResponseEntity.ok(dashboardService.getProjectStats(actor));
     }
 }

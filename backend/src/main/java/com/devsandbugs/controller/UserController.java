@@ -1,13 +1,9 @@
 package com.devsandbugs.controller;
 
-import com.devsandbugs.dto.UserDtos.CreateUserRequest;
-import com.devsandbugs.dto.UserDtos.UpdateUserRequest;
-import com.devsandbugs.dto.UserDtos.UserDto;
-import com.devsandbugs.dto.UserDtos.UserStatusRequest;
-import com.devsandbugs.entity.User;
+import com.devsandbugs.model.User;
 import com.devsandbugs.service.UserService;
-import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,43 +20,43 @@ public class UserController {
     }
 
     @GetMapping
-    public ResponseEntity<List<UserDto>> listUsers(@AuthenticationPrincipal User actor) {
+    public ResponseEntity<List<Map<String, Object>>> listUsers(@AuthenticationPrincipal User actor) {
         return ResponseEntity.ok(userService.listUsers(actor));
     }
 
     @GetMapping("/directory")
-    public ResponseEntity<List<UserDto>> directory(@AuthenticationPrincipal User actor) {
+    public ResponseEntity<List<Map<String, Object>>> directory(@AuthenticationPrincipal User actor) {
         return ResponseEntity.ok(userService.listDirectory(actor));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<UserDto> getUser(@AuthenticationPrincipal User actor, @PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> getUser(@AuthenticationPrincipal User actor, @PathVariable Long id) {
         return ResponseEntity.ok(userService.getUser(actor, id));
     }
 
     @PostMapping
-    public ResponseEntity<UserDto> createUser(
+    public ResponseEntity<Map<String, Object>> createUser(
         @AuthenticationPrincipal User actor,
-        @Valid @RequestBody CreateUserRequest request
+        @RequestBody Map<String, Object> body
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(userService.createUser(actor, request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(userService.createUser(actor, body));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<UserDto> updateUser(
+    public ResponseEntity<Map<String, Object>> updateUser(
         @AuthenticationPrincipal User actor,
         @PathVariable Long id,
-        @Valid @RequestBody UpdateUserRequest request
+        @RequestBody Map<String, Object> body
     ) {
-        return ResponseEntity.ok(userService.updateUser(actor, id, request));
+        return ResponseEntity.ok(userService.updateUser(actor, id, body));
     }
 
     @PatchMapping("/{id}/status")
-    public ResponseEntity<UserDto> updateStatus(
+    public ResponseEntity<Map<String, Object>> updateStatus(
         @AuthenticationPrincipal User actor,
         @PathVariable Long id,
-        @Valid @RequestBody UserStatusRequest request
+        @RequestBody Map<String, Object> body
     ) {
-        return ResponseEntity.ok(userService.updateStatus(actor, id, request.active()));
+        return ResponseEntity.ok(userService.updateStatus(actor, id, body));
     }
 }

@@ -1,13 +1,9 @@
 package com.devsandbugs.controller;
 
-import com.devsandbugs.dto.ProjectDtos.AddMemberRequest;
-import com.devsandbugs.dto.ProjectDtos.CreateProjectRequest;
-import com.devsandbugs.dto.ProjectDtos.ProjectDto;
-import com.devsandbugs.dto.ProjectDtos.UpdateProjectRequest;
-import com.devsandbugs.entity.User;
+import com.devsandbugs.model.User;
 import com.devsandbugs.service.ProjectService;
-import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,40 +20,39 @@ public class ProjectController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ProjectDto>> listProjects(@AuthenticationPrincipal User actor) {
-        return ResponseEntity.ok(projectService.listAccessibleProjects(actor));
+    public ResponseEntity<List<Map<String, Object>>> listProjects(@AuthenticationPrincipal User actor) {
+        return ResponseEntity.ok(projectService.listProjects(actor));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ProjectDto> getProject(@AuthenticationPrincipal User actor, @PathVariable Long id) {
-        return ResponseEntity.ok(projectService.getProjectDetails(actor, id));
+    public ResponseEntity<Map<String, Object>> getProject(@AuthenticationPrincipal User actor, @PathVariable Long id) {
+        return ResponseEntity.ok(projectService.getProject(actor, id));
     }
 
     @PostMapping
-    public ResponseEntity<ProjectDto> createProject(
+    public ResponseEntity<Map<String, Object>> createProject(
         @AuthenticationPrincipal User actor,
-        @Valid @RequestBody CreateProjectRequest request
+        @RequestBody Map<String, Object> body
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(projectService.createProject(actor, request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(projectService.createProject(actor, body));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProjectDto> updateProject(
+    public ResponseEntity<Map<String, Object>> updateProject(
         @AuthenticationPrincipal User actor,
         @PathVariable Long id,
-        @Valid @RequestBody UpdateProjectRequest request
+        @RequestBody Map<String, Object> body
     ) {
-        return ResponseEntity.ok(projectService.updateProject(actor, id, request));
+        return ResponseEntity.ok(projectService.updateProject(actor, id, body));
     }
 
     @PostMapping("/{id}/members")
-    public ResponseEntity<ProjectDto> addMember(
+    public ResponseEntity<Map<String, Object>> addMember(
         @AuthenticationPrincipal User actor,
         @PathVariable Long id,
-        @Valid @RequestBody AddMemberRequest request
+        @RequestBody Map<String, Object> body
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-            .body(projectService.addMember(actor, id, request.userId()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(projectService.addMember(actor, id, body));
     }
 
     @DeleteMapping("/{id}/members/{userId}")

@@ -1,17 +1,12 @@
 package com.devsandbugs.service;
 
-import com.devsandbugs.dto.UserDtos.CreateUserRequest;
-import com.devsandbugs.dto.UserDtos.UpdateUserRequest;
-import com.devsandbugs.dto.UserDtos.UserDto;
-import com.devsandbugs.entity.User;
-import com.devsandbugs.enums.Role;
-import com.devsandbugs.exception.BadRequestException;
-import com.devsandbugs.exception.ConflictException;
-import com.devsandbugs.exception.ForbiddenActionException;
-import com.devsandbugs.exception.ResourceNotFoundException;
-import com.devsandbugs.mapper.EntityMapper;
+import com.devsandbugs.exception.ApiException;
+import com.devsandbugs.model.Role;
+import com.devsandbugs.model.User;
 import com.devsandbugs.repository.UserRepository;
 import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,104 +14,144 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserService {
 
-    private final UserRepository userRepository;
+    private final UserRepository userRepo;
     private final PasswordEncoder passwordEncoder;
-    private final EntityMapper mapper;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, EntityMapper mapper) {
-        this.userRepository = userRepository;
+    public UserService(UserRepository userRepo, PasswordEncoder passwordEncoder) {
+        this.userRepo = userRepo;
         this.passwordEncoder = passwordEncoder;
-        this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)
-    public List<UserDto> listUsers(User actor) {
+    public List<Map<String, Object>> listUsers(User actor) {
         if (actor.getRole() != Role.ADMIN) {
-            throw new ForbiddenActionException("Only administrators can view the user list.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only administrators can view the user list.");
         }
-        return userRepository.findAll().stream().map(mapper::toUserDto).toList();
+        return userRepo.findAll().stream().map(AuthService::userToMap).toList();
     }
 
     @Transactional(readOnly = true)
-    public List<UserDto> listDirectory(User actor) {
+    public List<Map<String, Object>> listDirectory(User actor) {
         if (actor.getRole() != Role.ADMIN && actor.getRole() != Role.MANAGER) {
-            throw new ForbiddenActionException("Only admins and managers can view the member directory.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only admins and managers can view the directory.");
         }
-        return userRepository.findByActiveTrue().stream().map(mapper::toUserDto).toList();
+        return userRepo.findByActiveTrue().stream().map(AuthService::userToMap).toList();
     }
 
     @Transactional(readOnly = true)
-    public UserDto getUser(User actor, Long id) {
+    public Map<String, Object> getUser(User actor, Long id) {
         if (actor.getRole() != Role.ADMIN && !actor.getId().equals(id)) {
-            throw new ForbiddenActionException("You do not have permission to view this user.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "You cannot view this user.");
         }
-        User user = userRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("User #" + id + " not found."));
-        return mapper.toUserDto(user);
+        User user = userRepo.findById(id)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User #" + id + " not found."));
+        return AuthService.userToMap(user);
     }
 
     @Transactional
-    public UserDto createUser(User actor, CreateUserRequest req) {
+    public Map<String, Object> createUser(User actor, Map<String, Object> body) {
         if (actor.getRole() != Role.ADMIN) {
-            throw new ForbiddenActionException("Only administrators can create users.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only administrators can create users.");
         }
-        String email = req.email().trim().toLowerCase();
-        if (userRepository.existsByEmailIgnoreCase(email)) {
-            throw new ConflictException("An account with email \"" + email + "\" already exists.");
+
+        String name = str(body.get("name"));
+        String email = str(body.get("email")).toLowerCase();
+        String password = body.get("password") != null ? body.get("password").toString() : "";
+        Role role = parseRole(body.get("role"));
+
+        if (name.length() < 2) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Name must be at least 2 characters.");
+        }
+        if (email.isEmpty() || !email.contains("@")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Valid email is required.");
+        }
+        if (password.length() < 6) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Password must be at least 6 characters.");
+        }
+        if (userRepo.existsByEmailIgnoreCase(email)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Email already exists: " + email);
         }
 
         User user = new User();
-        user.setName(req.name().trim());
+        user.setName(name);
         user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode(req.password()));
-        user.setRole(req.role());
+        user.setPasswordHash(passwordEncoder.encode(password));
+        user.setRole(role);
         user.setActive(true);
-        return mapper.toUserDto(userRepository.save(user));
+        return AuthService.userToMap(userRepo.save(user));
     }
 
     @Transactional
-    public UserDto updateUser(User actor, Long id, UpdateUserRequest req) {
+    public Map<String, Object> updateUser(User actor, Long id, Map<String, Object> body) {
         if (actor.getRole() != Role.ADMIN) {
-            throw new ForbiddenActionException("Only administrators can update users.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only administrators can update users.");
         }
-        User user = userRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("User #" + id + " not found."));
+        User user = userRepo.findById(id)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User #" + id + " not found."));
 
-        if (req.name() != null) {
-            String trimmed = req.name().trim();
-            if (trimmed.length() < 2) {
-                throw new BadRequestException("Name must be at least 2 characters.");
+        if (body.get("name") != null) {
+            String name = str(body.get("name"));
+            if (name.length() < 2) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Name must be at least 2 characters.");
             }
-            user.setName(trimmed);
+            user.setName(name);
         }
-        if (req.email() != null && !req.email().isBlank()) {
-            String normalized = req.email().trim().toLowerCase();
-            if (!normalized.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmailIgnoreCase(normalized)) {
-                throw new ConflictException("Email \"" + normalized + "\" is already in use.");
+        if (body.get("email") != null) {
+            String email = str(body.get("email")).toLowerCase();
+            if (email.isEmpty() || !email.contains("@")) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Valid email is required.");
             }
-            user.setEmail(normalized);
+            if (!email.equalsIgnoreCase(user.getEmail()) && userRepo.existsByEmailIgnoreCase(email)) {
+                throw new ApiException(HttpStatus.CONFLICT, "Email already in use: " + email);
+            }
+            user.setEmail(email);
         }
-        if (req.role() != null) {
-            user.setRole(req.role());
+        if (body.get("role") != null) {
+            user.setRole(parseRole(body.get("role")));
         }
-        if (req.password() != null && !req.password().isBlank()) {
-            user.setPasswordHash(passwordEncoder.encode(req.password()));
+        if (body.get("password") != null) {
+            String password = body.get("password").toString();
+            if (!password.isBlank()) {
+                if (password.length() < 6) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "Password must be at least 6 characters.");
+                }
+                user.setPasswordHash(passwordEncoder.encode(password));
+            }
         }
 
-        return mapper.toUserDto(userRepository.save(user));
+        return AuthService.userToMap(userRepo.save(user));
     }
 
     @Transactional
-    public UserDto updateStatus(User actor, Long id, boolean active) {
+    public Map<String, Object> updateStatus(User actor, Long id, Map<String, Object> body) {
         if (actor.getRole() != Role.ADMIN) {
-            throw new ForbiddenActionException("Only administrators can change account status.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only administrators can change account status.");
+        }
+        if (!(body.get("active") instanceof Boolean active)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Boolean 'active' field is required.");
         }
         if (actor.getId().equals(id) && !active) {
-            throw new BadRequestException("Administrators cannot deactivate themselves.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Administrators cannot deactivate themselves.");
         }
-        User user = userRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("User #" + id + " not found."));
+
+        User user = userRepo.findById(id)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User #" + id + " not found."));
         user.setActive(active);
-        return mapper.toUserDto(userRepository.save(user));
+        return AuthService.userToMap(userRepo.save(user));
+    }
+
+    private String str(Object val) {
+        return val != null ? val.toString().trim() : "";
+    }
+
+    private Role parseRole(Object val) {
+        if (val == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Role is required.");
+        }
+        try {
+            return Role.valueOf(val.toString().trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid role.");
+        }
     }
 }

@@ -1,6 +1,6 @@
 package com.devsandbugs.repository;
 
-import com.devsandbugs.entity.BugHistory;
+import com.devsandbugs.model.BugHistory;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 

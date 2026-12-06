@@ -1,6 +1,6 @@
 package com.devsandbugs.repository;
 
-import com.devsandbugs.entity.ProjectMember;
+import com.devsandbugs.model.ProjectMember;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;

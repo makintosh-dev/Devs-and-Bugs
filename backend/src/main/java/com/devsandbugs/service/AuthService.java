@@ -1,16 +1,12 @@
 package com.devsandbugs.service;
 
-import com.devsandbugs.dto.AuthDtos.LoginRequest;
-import com.devsandbugs.dto.AuthDtos.LoginResponse;
-import com.devsandbugs.dto.AuthDtos.ProfileUpdateRequest;
-import com.devsandbugs.dto.UserDtos.UserDto;
-import com.devsandbugs.entity.User;
-import com.devsandbugs.exception.BadRequestException;
-import com.devsandbugs.exception.ForbiddenActionException;
-import com.devsandbugs.mapper.EntityMapper;
+import com.devsandbugs.exception.ApiException;
+import com.devsandbugs.model.User;
 import com.devsandbugs.repository.UserRepository;
-import com.devsandbugs.security.JwtService;
-import org.springframework.security.authentication.BadCredentialsException;
+import com.devsandbugs.security.JwtUtil;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,60 +14,79 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
 
-    private final UserRepository userRepository;
+    private final UserRepository userRepo;
     private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
-    private final EntityMapper mapper;
+    private final JwtUtil jwtUtil;
 
-    public AuthService(
-        UserRepository userRepository,
-        PasswordEncoder passwordEncoder,
-        JwtService jwtService,
-        EntityMapper mapper
-    ) {
-        this.userRepository = userRepository;
+    public AuthService(UserRepository userRepo, PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
+        this.userRepo = userRepo;
         this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
-        this.mapper = mapper;
+        this.jwtUtil = jwtUtil;
     }
 
     @Transactional(readOnly = true)
-    public LoginResponse login(LoginRequest req) {
-        User user = userRepository.findByEmailIgnoreCase(req.email().trim())
-            .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
+    public Map<String, Object> login(Map<String, Object> body) {
+        String email = body.get("email") != null ? body.get("email").toString().trim() : "";
+        String password = body.get("password") != null ? body.get("password").toString() : "";
 
-        if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
-            throw new BadCredentialsException("Invalid credentials");
+        if (email.isEmpty() || password.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Email and password are required.");
+        }
+
+        User user = userRepo.findByEmailIgnoreCase(email)
+            .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Invalid email or password."));
+
+        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
         }
         if (!user.isActive()) {
-            throw new ForbiddenActionException("Account is deactivated. Contact an administrator.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Account is deactivated. Contact an administrator.");
         }
 
-        String token = jwtService.generateToken(user);
-        return new LoginResponse(token, mapper.toUserDto(user));
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("token", jwtUtil.createToken(user));
+        result.put("user", userToMap(user));
+        return result;
     }
 
     @Transactional
-    public UserDto updateOwnProfile(User actor, ProfileUpdateRequest req) {
-        User user = userRepository.findById(actor.getId())
-            .orElseThrow(() -> new BadCredentialsException("User not found"));
+    public Map<String, Object> updateProfile(User actor, Map<String, Object> body) {
+        User user = userRepo.findById(actor.getId())
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found."));
 
-        if (req.name() != null) {
-            String trimmed = req.name().trim();
-            if (trimmed.length() < 2) {
-                throw new BadRequestException("Name must be at least 2 characters.");
+        if (body.containsKey("name") && body.get("name") != null) {
+            String name = body.get("name").toString().trim();
+            if (name.length() < 2) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Name must be at least 2 characters.");
             }
-            user.setName(trimmed);
+            user.setName(name);
         }
 
-        if (req.newPassword() != null && !req.newPassword().isBlank()) {
-            if (req.currentPassword() == null
-                || !passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
-                throw new BadRequestException("Current password is incorrect.");
+        if (body.containsKey("newPassword") && body.get("newPassword") != null) {
+            String newPass = body.get("newPassword").toString();
+            if (!newPass.isBlank()) {
+                String currentPass = body.get("currentPassword") != null ? body.get("currentPassword").toString() : "";
+                if (!passwordEncoder.matches(currentPass, user.getPasswordHash())) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "Current password is incorrect.");
+                }
+                if (newPass.length() < 6) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "New password must be at least 6 characters.");
+                }
+                user.setPasswordHash(passwordEncoder.encode(newPass));
             }
-            user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
         }
 
-        return mapper.toUserDto(userRepository.save(user));
+        return userToMap(userRepo.save(user));
+    }
+
+    public static Map<String, Object> userToMap(User u) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("id", u.getId());
+        map.put("name", u.getName());
+        map.put("email", u.getEmail());
+        map.put("role", u.getRole());
+        map.put("active", u.isActive());
+        map.put("createdAt", u.getCreatedAt());
+        return map;
     }
 }

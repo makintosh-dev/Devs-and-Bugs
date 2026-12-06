@@ -1,6 +1,6 @@
 package com.devsandbugs.repository;
 
-import com.devsandbugs.entity.Project;
+import com.devsandbugs.model.Project;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -11,5 +11,5 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 
     @Query("SELECT pm.project FROM ProjectMember pm WHERE pm.user.id = :userId")
-    List<Project> findAccessibleByUserId(@Param("userId") Long userId);
+    List<Project> findByMemberId(@Param("userId") Long userId);
 }

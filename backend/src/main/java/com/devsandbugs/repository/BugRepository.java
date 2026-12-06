@@ -1,7 +1,7 @@
 package com.devsandbugs.repository;
 
-import com.devsandbugs.entity.Bug;
-import com.devsandbugs.enums.BugStatus;
+import com.devsandbugs.model.Bug;
+import com.devsandbugs.model.BugStatus;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
